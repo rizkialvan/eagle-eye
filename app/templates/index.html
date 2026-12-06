@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Eagle-Eye{% endblock %}
+{% block content %}
+{% if active %}
+<section class="card">
+  <h2>Sesi berjalan</h2>
+  <ul class="list">
+  {% for s in active %}
+    <li><a href="/s/{{ s.id }}">{{ s.client_ip }}</a> <span class="muted">{{ s.mode }} - {{ s.duration // 60 }} menit</span></li>
+  {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<section class="card">
+  <h2>Mulai pemantauan</h2>
+  {% if router_error %}<p class="error">Router: {{ router_error }}</p>{% endif %}
+  <form method="post" action="/sessions" class="stack">
+    <label>Client PPPoE
+      <select name="client_ip" required>
+        {% for c in clients %}
+        <option value="{{ c.address }}">{{ c.name }} - {{ c.address }} ({{ c.uptime }})</option>
+        {% endfor %}
+      </select>
+    </label>
+    <fieldset>
+      <legend>Mode</legend>
+      <label class="inline"><input type="radio" name="mode" value="live" checked> Live (realtime)</label>
+      <label class="inline"><input type="radio" name="mode" value="capture"> Capture (laporan + export)</label>
+    </fieldset>
+    <label>Durasi
+      <select name="duration_min">
+        <option value="10">10 menit</option>
+        <option value="30">30 menit</option>
+        <option value="60">60 menit</option>
+      </select>
+    </label>
+    <button class="primary">Mulai</button>
+  </form>
+  <p class="muted">Data hanya ada di memori. Laporan hilang saat tab ditutup atau setelah {{ max_min }} menit.</p>
+</section>
+{% endblock %}

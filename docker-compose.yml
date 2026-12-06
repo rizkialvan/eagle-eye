@@ -1,0 +1,20 @@
+services:
+  eagle-eye:
+    build: .
+    image: eagle-eye:latest
+    container_name: eagle-eye
+    restart: unless-stopped
+    network_mode: host
+    cap_add:
+      - NET_RAW
+    mem_limit: 768m
+    env_file: .env
+    volumes:
+      - ./data:/app/data:ro
+    tmpfs:
+      - /dev/shm:size=256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"

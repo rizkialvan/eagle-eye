@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Laporan - Eagle-Eye{% endblock %}
+{% block content %}
+{% if report %}
+<section class="card">
+  <div class="row">
+    <h2>{{ report.client }} <span class="badge">{{ report.mode }}</span></h2>
+    <a class="button" href="/s/{{ session.id }}/export.csv">Export CSV</a>
+  </div>
+  <p class="muted">{{ report.duration_sec // 60 }} menit - {{ (report.total_bytes / 1048576) | round(1) }} MB total</p>
+  <p class="headline">
+    {% for app in report.apps[:3] %}{{ app.name }} {{ app.pct }}%{% if not loop.last %} &middot; {% endif %}{% endfor %}
+    {% if report.unknown_pct %} &middot; Tidak Dikenal {{ report.unknown_pct }}%{% endif %}
+  </p>
+  <table>
+    <thead><tr><th>Aplikasi</th><th>Bytes</th><th>%</th><th>Flows</th><th>Domain / IP</th><th>Sumber</th></tr></thead>
+    <tbody>
+    {% for app in report.apps %}
+      <tr>
+        <td>{{ app.name }}</td>
+        <td>{{ (app.bytes / 1048576) | round(1) }} MB</td>
+        <td>{{ app.pct }}%</td>
+        <td>{{ app.flows }}</td>
+        <td class="muted">{{ app.top_domains | join(", ") or "-" }}</td>
+        <td><span class="tag">{{ app.source }}</span></td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted">Label berbasis DNS/SNI + ASN. ECH/DoH/direct-IP tampil sebagai Tidak Dikenal. Data hilang saat tab ditutup.</p>
+</section>
+{% else %}
+<section class="card narrow">
+  <h2>Sesi tidak ditemukan</h2>
+  <p class="muted">Sesi sudah dihapus atau kedaluwarsa.</p>
+  <a class="button" href="/">Kembali</a>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if session %}<script>
+window.addEventListener("pagehide", () => {
+  navigator.sendBeacon("/s/{{ session.id }}/purge");
+});
+</script>{% endif %}
+{% endblock %}
