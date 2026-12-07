@@ -60,6 +60,11 @@ def _guard(request):
 @app.on_event("startup")
 async def _startup():
     await ingest.start()
+    asyncio.create_task(manager.watchdog())
+    try:
+        await manager.reconcile_sniffer()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 @app.get("/login", response_class=HTMLResponse)
@@ -161,6 +166,7 @@ async def session_page(request: Request, sid: str):
     session = manager.sessions.get(sid)
     if session is None:
         return templates.TemplateResponse(request, "report.html", {"user": _cookie_ok(request), "report": None, "session": None}, status_code=404)
+    manager.touch(sid)
     if session.state == "running":
         template = "capture_live.html" if session.mode == "capture" else "live.html"
         return templates.TemplateResponse(request, template, {"user": _cookie_ok(request), "session": session})
@@ -178,6 +184,7 @@ async def live_stream(request: Request, sid: str):
             if session is None:
                 yield "event: gone\ndata: {}\n\n"
                 break
+            manager.touch(sid)
             payload = session.snapshot(taxonomy)
             yield "data: %s\n\n" % json.dumps(payload)
             if session.state != "running":
@@ -211,6 +218,7 @@ async def report_json(request: Request, sid: str):
     session = manager.sessions.get(sid)
     if session is None:
         return JSONResponse({"error": "not found"}, status_code=404)
+    manager.touch(sid)
     if session.mode == "capture" and session.state == "running":
         report = build_report(session, taxonomy)
     else:

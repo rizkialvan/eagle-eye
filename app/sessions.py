@@ -18,12 +18,16 @@ class Session:
         self.duration = duration
         self.started_at = time.time()
         self.last_activity = time.time()
+        self.last_view = time.time()
         self.state = "running"
         self.flows = FlowTable(client_ip, config.MAX_FLOWS)
         self.counters = {}
         self.events = deque(maxlen=5000)
         self.report = None
         self.task = None
+
+    def touch(self):
+        self.last_view = time.time()
 
     def handle_packet(self, ts, size, pkt, host):
         flow = self.flows.add(ts, size, pkt)
@@ -90,6 +94,11 @@ class Manager:
     def active(self):
         return [s for s in self.sessions.values() if s.state == "running"]
 
+    def touch(self, sid):
+        session = self.sessions.get(sid)
+        if session is not None:
+            session.touch()
+
     async def create(self, client_ip, mode, duration):
         self._validate_client(client_ip)
         if mode not in ("live", "capture"):
@@ -110,6 +119,35 @@ class Manager:
         finally:
             if session.state == "running":
                 await self.stop(session.id)
+
+    async def watchdog(self):
+        """Stop sessions nobody watches; kill sniffer orphans left by crashes."""
+        tick = 0
+        while True:
+            await asyncio.sleep(config.WATCHDOG_SEC)
+            tick += 1
+            now = time.time()
+            for session in list(self.active()):
+                if now - session.last_view > config.VIEW_IDLE_SEC:
+                    await self.stop(session.id)
+            if tick % config.RECONCILE_EVERY == 0:
+                try:
+                    await self.reconcile_sniffer()
+                except Exception:  # noqa: BLE001 - watchdog must never die
+                    pass
+
+    async def reconcile_sniffer(self):
+        """If the router still streams to us with no active session, stop it."""
+        status = await self.router.sniffer_status()
+        if not status.get("running"):
+            return False
+        server = str(status.get("streaming-server") or "")
+        if config.SENSOR_IP not in server:
+            return False
+        if self.active():
+            return False
+        await self.router.stop_sniffer()
+        return True
 
     async def stop(self, sid):
         session = self.sessions.get(sid)
