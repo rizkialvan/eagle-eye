@@ -4,19 +4,52 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}Eagle-Eye{% endblock %}</title>
-<link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/style.css?v=20261207d">
 </head>
 <body>
 <header>
-  <a class="brand" href="/">Eagle-Eye</a>
+  <a class="brand" href="/"><span class="brand-mark">&#129413;</span> Eagle-Eye</a>
   {% if user %}
-  <nav class="nav">
-    <a class="ghost" href="/password">ubah password</a>
-    <form method="post" action="/logout"><button class="ghost">keluar</button></form>
-  </nav>
+  <div class="user-menu" id="userMenu">
+    <button class="user-btn" id="userBtn" type="button" aria-haspopup="true" aria-expanded="false">
+      <span class="avatar">{{ user[0]|upper }}</span>
+      <span class="user-name">{{ user }}</span>
+      <svg class="chev" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <div class="dropdown" id="userDrop" hidden role="menu">
+      <a class="menu-item" href="/password" role="menuitem">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3"/><path d="M16 7l3 3"/></svg>
+        Ubah password
+      </a>
+      <div class="menu-sep"></div>
+      <form method="post" action="/logout">
+        <button class="menu-item danger-text" type="submit" role="menuitem">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg>
+          Keluar
+        </button>
+      </form>
+    </div>
+  </div>
   {% endif %}
 </header>
 <main>{% block content %}{% endblock %}</main>
+<script>
+(function () {
+  var btn = document.getElementById("userBtn");
+  var drop = document.getElementById("userDrop");
+  if (!btn || !drop) return;
+  function close() { drop.hidden = true; btn.setAttribute("aria-expanded", "false"); }
+  btn.addEventListener("click", function (e) {
+    e.stopPropagation();
+    var open = drop.hidden;
+    drop.hidden = !open;
+    btn.setAttribute("aria-expanded", String(open));
+  });
+  drop.addEventListener("click", function (e) { e.stopPropagation(); });
+  document.addEventListener("click", close);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+})();
+</script>
 {% block scripts %}{% endblock %}
 </body>
 </html>
