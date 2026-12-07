@@ -49,3 +49,6 @@ def test_normalize_org():
     assert normalize_org("APPLE-ENGINEERING Apple .", "714") == "Apple"
     assert normalize_org("- Kaopu Cloud HK Limited", "1") == "Kaopu Cloud"
     assert normalize_org("GARENA ONLINE PRIVATE LIMITED", "58816") == "Garena Online"
+
+def test_normalize_org_dedupes():
+    assert normalize_org("OVH OVH SAS", "16276") == "Ovh"

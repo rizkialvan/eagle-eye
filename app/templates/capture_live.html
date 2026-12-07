@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Capture - {{ session.client_ip }}{% endblock %}
+{% block content %}
+<section class="card">
+  <div class="row">
+    <h2>{{ session.client_ip }} <span class="badge">capture</span></h2>
+    <form method="post" action="/s/{{ session.id }}/stop"><button class="danger">Stop &amp; selesai</button></form>
+  </div>
+  <div class="progress" aria-hidden="true"><span id="bar"></span></div>
+  <div class="report-meta">
+    <span>berjalan: <b id="elapsed">0</b></span>
+    <span>sisa: <b id="remaining">-</b></span>
+    <span>total: <b id="total">0 MB</b></span>
+    <span>update tiap 10 detik</span>
+  </div>
+  <p class="headline" id="headline">Mengumpulkan data...</p>
+  <table class="zebra">
+    <thead><tr><th>Aplikasi</th><th class="right">Bytes</th><th class="right">%</th><th class="right">Flows</th><th>Domain / IP</th><th>Sumber</th></tr></thead>
+    <tbody id="rows"><tr><td colspan="6" class="muted">Menunggu traffic...</td></tr></tbody>
+  </table>
+  <p class="muted">Laporan sementara. Saat durasi selesai atau Stop ditekan, halaman ini berubah jadi laporan final + tombol Export CSV. Data hilang saat tab ditutup.</p>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+const sid = "{{ session.id }}";
+const bar = document.getElementById("bar");
+function fmtBytes(n){ return (n/1048576).toFixed(1) + " MB"; }
+async function refresh(){
+  try {
+    const r = await fetch(`/s/${sid}/report.json`, {cache:"no-store"});
+    if (!r.ok) return;
+    const d = await r.json();
+    if (d.state && d.state !== "running") { location.href = `/s/${sid}`; return; }
+    const pct = Math.min(100, Math.round(100 * d.elapsed / Math.max(1, d.elapsed + d.remaining)));
+    bar.style.width = pct + "%";
+    document.getElementById("elapsed").textContent = d.elapsed + "s";
+    document.getElementById("remaining").textContent = d.remaining + "s";
+    document.getElementById("total").textContent = fmtBytes(d.total_bytes);
+    const apps = d.apps || [];
+    document.getElementById("headline").textContent = apps.length
+      ? "Kesimpulan sementara: " + apps.slice(0,3).map(a => `${a.name} ${a.pct}%`).join(" · ")
+      : "Mengumpulkan data...";
+    const rows = document.getElementById("rows");
+    rows.innerHTML = apps.length ? apps.map(a => `<tr>
+      <td>${a.name}</td>
+      <td class="right">${(a.bytes/1048576).toFixed(1)} MB</td>
+      <td class="right">${a.pct}%</td>
+      <td class="right">${a.flows}</td>
+      <td class="muted">${(a.top_domains||[]).join(", ") || "-"}</td>
+      <td><span class="tag">${a.source}</span></td></tr>`).join("")
+      : '<tr><td colspan="6" class="muted">Menunggu traffic...</td></tr>';
+  } catch (e) {}
+}
+refresh();
+setInterval(refresh, 10000);
+</script>
+{% endblock %}

@@ -43,6 +43,7 @@ def build_report(session, taxonomy):
         "client": session.client_ip,
         "mode": session.mode,
         "started": session.started_at,
+        "started_str": time.strftime("%d %b %Y %H:%M:%S", time.localtime(session.started_at)),
         "finished": time.time(),
         "duration_sec": int(time.time() - session.started_at),
         "total_bytes": total,
@@ -68,7 +69,7 @@ def classify_flow(flow, taxonomy):
 
 SUFFIXES = {"inc", "inc.", "ltd", "ltd.", "limited", "llc", "corp", "corp.",
             "corporation", "co", "co.", "gmbh", "b.v.", "s.a.", "pt", "tbk",
-            "pte", "plc", "private", "group", "holdings"}
+            "pte", "plc", "private", "group", "holdings", "sas", "sa"}
 
 
 def normalize_org(org, asn=""):
@@ -83,7 +84,11 @@ def normalize_org(org, asn=""):
         return "AS%s" % asn if asn else "Tidak Dikenal"
     if text.isupper():
         text = text.title()
-    result = " ".join(text.split()[:2])
+    seen = []
+    for word in text.split():
+        if word.lower() not in [item.lower() for item in seen]:
+            seen.append(word)
+    result = " ".join(seen[:2])
     return result[:40] or ("AS%s" % asn if asn else "Tidak Dikenal")
 
 

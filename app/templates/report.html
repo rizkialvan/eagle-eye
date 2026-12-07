@@ -4,23 +4,25 @@
 {% if report %}
 <section class="card">
   <div class="row">
-    <h2>{{ report.client }} <span class="badge">{{ report.mode }}</span></h2>
+    <div>
+      <h2>{{ report.client }} <span class="badge">{{ report.mode }}</span></h2>
+      <p class="muted">Mulai {{ report.started_str }} &middot; durasi {{ report.duration_sec // 60 }} menit &middot; total {{ (report.total_bytes / 1048576) | round(1) }} MB</p>
+    </div>
     <a class="button" href="/s/{{ session.id }}/export.csv">Export CSV</a>
   </div>
-  <p class="muted">{{ report.duration_sec // 60 }} menit - {{ (report.total_bytes / 1048576) | round(1) }} MB total</p>
   <p class="headline">
     {% for app in report.apps[:3] %}{{ app.name }} {{ app.pct }}%{% if not loop.last %} &middot; {% endif %}{% endfor %}
     {% if report.unknown_pct %} &middot; Tidak Dikenal {{ report.unknown_pct }}%{% endif %}
   </p>
-  <table>
-    <thead><tr><th>Aplikasi</th><th>Bytes</th><th>%</th><th>Flows</th><th>Domain / IP</th><th>Sumber</th></tr></thead>
+  <table class="zebra">
+    <thead><tr><th>Aplikasi</th><th class="right">Bytes</th><th class="right">%</th><th class="right">Flows</th><th>Domain / IP</th><th>Sumber</th></tr></thead>
     <tbody>
     {% for app in report.apps %}
       <tr>
         <td>{{ app.name }}</td>
-        <td>{{ (app.bytes / 1048576) | round(1) }} MB</td>
-        <td>{{ app.pct }}%</td>
-        <td>{{ app.flows }}</td>
+        <td class="right">{{ (app.bytes / 1048576) | round(1) }} MB</td>
+        <td class="right">{{ app.pct }}%</td>
+        <td class="right">{{ app.flows }}</td>
         <td class="muted">{{ app.top_domains | join(", ") or "-" }}</td>
         <td><span class="tag">{{ app.source }}</span></td>
       </tr>
@@ -39,8 +41,6 @@
 {% endblock %}
 {% block scripts %}
 {% if session %}<script>
-window.addEventListener("pagehide", () => {
-  navigator.sendBeacon("/s/{{ session.id }}/purge");
-});
+window.addEventListener("pagehide", () => { navigator.sendBeacon("/s/{{ session.id }}/purge"); });
 </script>{% endif %}
 {% endblock %}

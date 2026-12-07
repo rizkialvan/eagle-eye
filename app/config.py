@@ -16,6 +16,8 @@ TZSP_PORT = int(_env("TZSP_PORT", "37008"))
 
 DATA_DIR = Path(_env("DATA_DIR", "/opt/eagle-eye/data"))
 SESSION_DIR = Path(_env("SESSION_DIR", "/dev/shm/eagle-eye"))
+STATE_DIR = Path(_env("STATE_DIR", "/app/state"))
+AUTH_FILE = Path(_env("AUTH_FILE", str(STATE_DIR / "auth.json")))
 TAXONOMY_DB = Path(_env("TAXONOMY_DB", str(DATA_DIR / "taxonomy.sqlite")))
 
 ADMIN_USER = _env("ADMIN_USER", "admin")

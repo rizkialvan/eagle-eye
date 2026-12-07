@@ -6,13 +6,14 @@ import time
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from . import auth as auth_mod
 from . import config
 from .ingest import Ingest
-from .report import to_csv
+from .report import build_report, to_csv
 from .routeros import Router
 from .sessions import Manager
 from .taxonomy import Taxonomy
@@ -73,7 +74,7 @@ async def login_submit(request: Request, username: str = Form(...), password: st
     attempts = [t for t in _login_attempts.get(ip, []) if now - t < 60]
     if len(attempts) >= 5:
         return templates.TemplateResponse(request, "login.html", {"error": "Terlalu banyak percobaan. Tunggu 1 menit."}, status_code=429)
-    ok = hmac.compare_digest(username, config.ADMIN_USER) and hmac.compare_digest(password, config.ADMIN_PASS)
+    ok = auth_mod.verify(username, password)
     if not ok:
         attempts.append(now)
         _login_attempts[ip] = attempts
@@ -89,6 +90,33 @@ async def logout():
     resp = RedirectResponse("/login", status_code=303)
     resp.delete_cookie("ee")
     return resp
+
+
+@app.get("/password", response_class=HTMLResponse)
+async def password_page(request: Request):
+    redirect = _guard(request)
+    if redirect:
+        return redirect
+    return templates.TemplateResponse(request, "password.html", {"user": _cookie_ok(request), "error": None, "done": False})
+
+
+@app.post("/password")
+async def password_submit(request: Request, current: str = Form(...), new: str = Form(...), confirm: str = Form(...)):
+    redirect = _guard(request)
+    if redirect:
+        return redirect
+    user = _cookie_ok(request)
+    error = None
+    if new != confirm:
+        error = "Konfirmasi password tidak sama."
+    elif len(new) < 8:
+        error = "Password baru minimal 8 karakter."
+    elif not auth_mod.verify(user, current):
+        error = "Password saat ini salah."
+    if error:
+        return templates.TemplateResponse(request, "password.html", {"user": user, "error": error, "done": False}, status_code=400)
+    auth_mod.change_password(user, new)
+    return templates.TemplateResponse(request, "password.html", {"user": user, "error": None, "done": True})
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -134,7 +162,8 @@ async def session_page(request: Request, sid: str):
     if session is None:
         return templates.TemplateResponse(request, "report.html", {"user": _cookie_ok(request), "report": None, "session": None}, status_code=404)
     if session.state == "running":
-        return templates.TemplateResponse(request, "live.html", {"user": _cookie_ok(request), "session": session})
+        template = "capture_live.html" if session.mode == "capture" else "live.html"
+        return templates.TemplateResponse(request, template, {"user": _cookie_ok(request), "session": session})
     return templates.TemplateResponse(request, "report.html", {"user": _cookie_ok(request), "session": session, "report": session.report})
 
 
@@ -173,6 +202,26 @@ async def stop_session(request: Request, sid: str):
 async def purge_session(sid: str):
     manager.purge(sid)
     return Response(status_code=204)
+
+
+@app.get("/s/{sid}/report.json")
+async def report_json(request: Request, sid: str):
+    if not _cookie_ok(request):
+        return Response(status_code=401)
+    session = manager.sessions.get(sid)
+    if session is None:
+        return JSONResponse({"error": "not found"}, status_code=404)
+    if session.mode == "capture" and session.state == "running":
+        report = build_report(session, taxonomy)
+    else:
+        report = session.report or build_report(session, taxonomy)
+    payload = dict(report)
+    payload.update({
+        "state": session.state,
+        "elapsed": int(time.time() - session.started_at),
+        "remaining": max(0, int(session.started_at + session.duration - time.time())),
+    })
+    return JSONResponse(payload)
 
 
 @app.get("/s/{sid}/export.csv")

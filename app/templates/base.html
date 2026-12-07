@@ -9,7 +9,12 @@
 <body>
 <header>
   <a class="brand" href="/">Eagle-Eye</a>
-  {% if user %}<form method="post" action="/logout"><button class="ghost">keluar</button></form>{% endif %}
+  {% if user %}
+  <nav class="nav">
+    <a class="ghost" href="/password">ubah password</a>
+    <form method="post" action="/logout"><button class="ghost">keluar</button></form>
+  </nav>
+  {% endif %}
 </header>
 <main>{% block content %}{% endblock %}</main>
 {% block scripts %}{% endblock %}

@@ -11,6 +11,7 @@ services:
     env_file: .env
     volumes:
       - ./data:/app/data:ro
+      - ./state:/app/state
     tmpfs:
       - /dev/shm:size=256m
     logging:
