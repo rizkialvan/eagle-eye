@@ -200,7 +200,7 @@ async def stop_session(request: Request, sid: str):
 
 @app.post("/s/{sid}/purge")
 async def purge_session(sid: str):
-    manager.purge(sid)
+    await manager.purge(sid)
     return Response(status_code=204)
 
 
@@ -249,5 +249,6 @@ async def health():
         "ok": True,
         "ingest": ingest.stats(),
         "sessions": [s.id for s in manager.active()],
+        "retained": len(manager.retained()),
         "sniffer": {"running": status.get("running"), "streaming": status.get("streaming-enabled")},
     }

@@ -128,5 +128,13 @@ class Manager:
         await asyncio.sleep(delay)
         self.purge(sid)
 
-    def purge(self, sid):
+    async def purge(self, sid):
+        session = self.sessions.get(sid)
+        if session is not None and session.state == "running":
+            await self.stop(sid)
+        if session is not None:
+            self.ingest.detach(session)
         self.sessions.pop(sid, None)
+
+    def retained(self):
+        return [s for s in self.sessions.values() if s.state != "running"]

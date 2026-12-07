@@ -66,6 +66,14 @@ class Router:
             await self.call("/tool/sniffer/stop")
         except Exception:  # noqa: BLE001 - stopping must never break the app
             pass
+        try:
+            await self.call("/tool/sniffer/set", **{"streaming-enabled": "no"})
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            await self.call("/tool/sniffer/set", **{"filter-ip-address": ""})
+        except Exception:  # noqa: BLE001
+            pass
 
     async def sniffer_status(self):
         rows = await self.call("/tool/sniffer/print")
