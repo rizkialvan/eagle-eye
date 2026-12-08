@@ -81,6 +81,10 @@ class Manager:
         self.router = router
         self.taxonomy = taxonomy
         self.sessions = {}
+        self.sniffer_cache = {}
+        self.sniffer_cache_ts = 0.0
+        self._ppp_cache = []
+        self._ppp_ts = 0.0
 
     def _validate_client(self, client_ip):
         net = ipaddress.ip_network(config.CLIENT_POOL)
@@ -93,6 +97,15 @@ class Manager:
 
     def active(self):
         return [s for s in self.sessions.values() if s.state == "running"]
+
+    async def active_ppp(self):
+        now = time.time()
+        if self._ppp_cache and now - self._ppp_ts < 30:
+            return self._ppp_cache
+        rows = await self.router.active_ppp()
+        self._ppp_cache = rows
+        self._ppp_ts = now
+        return rows
 
     def touch(self, sid):
         session = self.sessions.get(sid)
@@ -107,6 +120,8 @@ class Manager:
         if self.active():
             raise ValueError("Masih ada sesi berjalan. Stop dulu sesi itu.")
         await self.router.start_sniffer(client_ip)
+        self.sniffer_cache = {"running": True, "streaming-enabled": True}
+        self.sniffer_cache_ts = time.time()
         session = Session(client_ip, mode, duration)
         self.sessions[session.id] = session
         self.ingest.attach(session)
@@ -139,6 +154,8 @@ class Manager:
     async def reconcile_sniffer(self):
         """If the router still streams to us with no active session, stop it."""
         status = await self.router.sniffer_status()
+        self.sniffer_cache = status
+        self.sniffer_cache_ts = time.time()
         if not status.get("running"):
             return False
         server = str(status.get("streaming-server") or "")
@@ -156,6 +173,8 @@ class Manager:
         session.state = "stopping"
         self.ingest.detach(session)
         await self.router.stop_sniffer()
+        self.sniffer_cache = {"running": False, "streaming-enabled": False}
+        self.sniffer_cache_ts = time.time()
         if session.mode == "capture":
             session.report = build_report(session, self.taxonomy)
         session.state = "done"

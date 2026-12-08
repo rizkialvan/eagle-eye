@@ -130,7 +130,7 @@ async def index(request: Request):
     if redirect:
         return redirect
     try:
-        clients = await router.active_ppp()
+        clients = await manager.active_ppp()
         router_error = None
     except Exception as exc:  # noqa: BLE001
         clients = []
@@ -248,15 +248,15 @@ async def export_csv(request: Request, sid: str):
 
 @app.get("/health")
 async def health():
-    status = {}
-    try:
-        status = await router.sniffer_status()
-    except Exception as exc:  # noqa: BLE001
-        status = {"error": str(exc)[:120]}
+    cached = manager.sniffer_cache
     return {
         "ok": True,
         "ingest": ingest.stats(),
         "sessions": [s.id for s in manager.active()],
         "retained": len(manager.retained()),
-        "sniffer": {"running": status.get("running"), "streaming": status.get("streaming-enabled")},
+        "sniffer": {
+            "running": cached.get("running"),
+            "streaming": cached.get("streaming-enabled"),
+            "as_of": round(manager.sniffer_cache_ts, 0),
+        },
     }

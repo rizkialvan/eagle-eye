@@ -6,32 +6,31 @@ from . import config
 
 
 class Router:
-    """Thin async wrapper around the RouterOS binary API (port 8728)."""
+    """RouterOS binary API wrapper.
+
+    One short-lived connection per call: RouterOS shows a login for every open
+    socket, so keeping a pooled connection would leave an "active api user"
+    forever. Connect, run, logout.
+    """
 
     def __init__(self):
-        self._api = None
         self._lock = asyncio.Lock()
 
-    def _connect(self):
-        self._api = connect(
+    def _call(self, path, **kwargs):
+        api = connect(
             username=config.ROUTER_USER,
             password=config.ROUTER_PASS,
             host=config.ROUTER_HOST,
             port=config.ROUTER_PORT,
             timeout=10,
         )
-        return self._api
-
-    def _call(self, path, **kwargs):
-        last_error = None
-        for _ in range(2):
+        try:
+            return list(api(path, **kwargs))
+        finally:
             try:
-                api = self._api or self._connect()
-                return list(api(path, **kwargs))
-            except Exception as exc:  # noqa: BLE001 - reconnect once, then raise
-                last_error = exc
-                self._api = None
-        raise last_error
+                api.close()
+            except Exception:  # noqa: BLE001
+                pass
 
     async def call(self, path, **kwargs):
         async with self._lock:
